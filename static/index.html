@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relay · Employee helpdesk</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf9f5;color:#1b3432;font:16px/1.5 system-ui}header,form,footer,.row{display:flex;align-items:center;gap:12px}header{padding:20px 6%;border-bottom:1px solid #dedfd6}b{font-size:23px;letter-spacing:-1px}i{display:block;background:#12564e;width:32px;height:32px;border-radius:50% 50% 50% 5px;box-shadow:inset 0 0 0 9px #12564e,inset 0 0 0 12px #cafa75}small,footer{color:#566c67;font-size:13px}header small{margin-left:auto}main{width:min(740px,92%);margin:8vh auto}h1{font:normal clamp(36px,6vw,62px)/1.09 Georgia;letter-spacing:-2px;margin:14px 0 32px}strong{font-size:12px;letter-spacing:2px;color:#327268}section{display:grid;grid-template-columns:1fr 1fr;gap:10px}button,input{font:inherit;color:inherit}button{border:1px solid #d6ded6;background:white;cursor:pointer;padding:12px 16px;border-radius:14px}section button{text-align:left}section button:after{content:'↗';float:right;color:#387369}button:hover{background:#e5f1da}form{padding:9px;background:white;border:1px solid #94aba2;border-radius:22px;box-shadow:0 8px 25px #233f3510;margin:24px 0 12px}input{flex:1;width:0;border:0;padding:10px;background:none}#send{background:#12564e;color:white}#mic{background:#dafa99;border:none}footer{justify-content:space-between;flex-wrap:wrap}article{margin:18px 0;max-width:90%;overflow-wrap:anywhere}article.user{background:#e3ede6;border-radius:16px 16px 2px 16px;padding:12px 18px;margin-left:auto;width:fit-content}article small{display:block;margin-top:10px;color:#256254}article button{font-size:13px;padding:4px 10px;margin-top:8px}#status{font-size:14px} @media(max-width:580px){section{grid-template-columns:1fr}main{margin:5vh auto}form{gap:4px}button{padding:11px}header span{display:none}}
+</style>
+<header><i></i><b>Relay</b><span>Employee helpdesk</span><small>Demo account · E102</small></header>
+<main>
+<div id="intro"><strong>HR &amp; IT SUPPORT</strong><h1>How can I help today?</h1>
+<section>
+<button data-q="How many leave days do I have left?">Check my leave balance</button>
+<button data-q="How do I connect to the VPN?">Connect to VPN</button>
+<button data-q="Can I carry over annual leave?">Explore leave carryover</button>
+<button data-q="Create a ticket for a broken laptop">Try a mock laptop ticket</button>
+</section></div>
+<div id="chat" aria-live="polite"></div>
+<form><input id="q" maxlength="500" aria-label="Question" placeholder="Ask about HR or IT…" required>
+<button type="button" id="mic" aria-label="Speak a question">🎙 Speak</button><button id="send">Send ↑</button></form>
+<div id="status" role="status"></div>
+<footer><span>Use sample data only. Your browser may send audio to its speech provider.</span><button id="clear">Reset</button></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id), statusLine=$('status')
+let busy=false
+function speak(text){
+ if(!window.speechSynthesis){statusLine.textContent='Playback unavailable.';return}
+ speechSynthesis.cancel()
+ const u=new SpeechSynthesisUtterance(text)
+ u.lang='en-IN'
+ speechSynthesis.speak(u)
+}
+function message(text,kind){
+ const a=document.createElement('article')
+ a.className=kind;a.textContent=text;$('chat').append(a);return a
+}
+async function ask(question,voice=false){
+ if(busy||!question.trim())return
+ busy=true;$('q').value='';statusLine.textContent='Checking…'
+ try{
+ const res=await fetch('/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,voice})})
+ if(!res.ok)throw Error()
+ const data=await res.json()
+ $('intro').hidden=true
+ message(data.question,'user')
+ const a=message(data.answer,'reply')
+ if(data.source){const s=document.createElement('small');s.textContent=data.source;a.append(s)}
+ const play=document.createElement('button');play.textContent='▷ Listen';play.onclick=()=>speak(data.answer);a.append(play)
+ statusLine.textContent=''
+ if(voice)speak(data.answer)
+ $('q').scrollIntoView({block:'nearest'})
+ }catch{statusLine.textContent='Could not get a reply. Try a shorter question or check the server.'}
+ finally{busy=false}
+}
+document.querySelector('form').onsubmit=e=>{e.preventDefault();ask($('q').value)}
+document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>ask(b.dataset.q))
+$('clear').onclick=()=>{window.speechSynthesis?.cancel();location.reload()}
+const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition
+$('mic').onclick=()=>{
+ if(busy)return
+ if(!Recognition){statusLine.textContent='Try Chrome on localhost for voice input.';return}
+ window.speechSynthesis?.cancel()
+ const r=new Recognition();r.lang='en-IN'
+ r.onstart=()=>statusLine.textContent='Listening…'
+ r.onresult=e=>ask(e.results[0][0].transcript,true)
+ r.onerror=e=>statusLine.textContent='Voice unavailable ('+e.error+'). Check microphone access or type below.'
+ r.onend=()=>{if(statusLine.textContent==='Listening…')statusLine.textContent='No speech detected.'}
+ r.start()
+}
+</script></html>

@@ -1,0 +1,26 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-demo_local_only}
+    volumes:
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -h localhost"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  desk:
+    build: .
+    ports: ["127.0.0.1:${PORT:-8072}:8000"]
+    environment:
+      PGHOST: db
+      PGDATABASE: postgres
+      PGUSER: desk_reader
+      PGPASSWORD: demo_reader
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  data:
