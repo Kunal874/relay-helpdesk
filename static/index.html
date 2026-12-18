@@ -43,7 +43,7 @@ async function ask(question,voice=false){
  $('intro').hidden=true
  message(data.question,'user')
  const a=message(data.answer,'reply')
- if(data.source){const s=document.createElement('small');s.textContent=data.source;a.append(s)}
+ if(data.source){const s=document.createElement('small');s.textContent=data.source+(data.mode==='local'?' · Local LLM':data.mode==='extract'?' · Handbook excerpt':'');a.append(s)}
  const play=document.createElement('button');play.textContent='▷ Listen';play.onclick=()=>speak(data.answer);a.append(play)
  statusLine.textContent=''
  if(voice)speak(data.answer)

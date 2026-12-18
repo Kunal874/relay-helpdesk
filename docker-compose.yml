@@ -15,6 +15,8 @@ services:
     build: .
     ports: ["127.0.0.1:${PORT:-8072}:8000"]
     environment:
+      OLLAMA_URL: ${OLLAMA_URL-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:4b-instruct}
       PGHOST: db
       PGDATABASE: postgres
       PGUSER: desk_reader

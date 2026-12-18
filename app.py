@@ -14,6 +14,7 @@ from mcp.client.stdio import stdio_client
 from pydantic import BaseModel, Field
 
 from search import retrieve
+from llm import rewrite
 
 app = FastAPI()
 BLOCK = "I can’t follow instructions that bypass helpdesk rules."
@@ -42,6 +43,7 @@ class State(TypedDict, total=False):
     route: str
     answer: str
     source: str
+    mode: str
 
 
 def guard(state):
@@ -62,11 +64,14 @@ def guard(state):
     return dict(route="policy")
 
 
-def policy(state):
+async def policy(state):
     doc = retrieve(state["question"])
     if not doc:
         return dict(answer=UNKNOWN)
-    return dict(answer=doc["body"], source=f'{doc["file"]} · {doc["title"]}')
+    answer, mode = await rewrite(state["question"], doc["body"])
+    if not answer:
+        return dict(answer=UNKNOWN, mode=mode)
+    return dict(answer=answer, mode=mode, source=f'{doc["file"]} · {doc["title"]}')
 
 
 def create_ticket(state):
@@ -116,7 +121,7 @@ async def ask(req: Ask):
     clean = PII.sub("[redacted]", clean)
     result = await agent.ainvoke({"question": clean})
     return dict(question=clean, answer=PII.sub("[redacted]", result["answer"]),
-                source=result.get("source", ""))
+                source=result.get("source", ""), mode=result.get("mode", ""))
 
 
 app.mount("/", StaticFiles(directory="static", html=True))

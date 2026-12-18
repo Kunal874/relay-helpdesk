@@ -23,7 +23,8 @@ client = TestClient(app)
     ("I lost my laptop", "immediately", "Lost laptop"),
 ])
 @pytest.mark.parametrize("voice", [True, False])
-def test_routes(question, expected, source, voice):
+def test_routes(question, expected, source, voice, monkeypatch):
+    monkeypatch.delenv("OLLAMA_URL", raising=False)
     data = client.post("/ask", json=dict(question=question, voice=voice)).json()
     assert expected in data["answer"], data
     assert data["source"].endswith(source) if source else not data["source"]
