@@ -59,11 +59,33 @@ $('mic').onclick=()=>{
  if(busy)return
  if(!Recognition){statusLine.textContent='Try Chrome on localhost for voice input.';return}
  window.speechSynthesis?.cancel()
- const r=new Recognition();r.lang='en-IN'
+ const r=new Recognition()
+ r.lang='en-IN'
+ r.continuous=false
+ r.interimResults=false
+ let transcript='', failed=false, ended=false
+ const mic=$('mic')
+ mic.disabled=true
  r.onstart=()=>statusLine.textContent='Listening…'
- r.onresult=e=>ask(e.results[0][0].transcript,true)
- r.onerror=e=>statusLine.textContent='Voice unavailable ('+e.error+'). Check microphone access or type below.'
- r.onend=()=>{if(statusLine.textContent==='Listening…')statusLine.textContent='No speech detected.'}
- r.start()
+ // Some browsers deliver multiple revisions. Submit once after capture ends.
+ r.onresult=e=>{
+   for(const result of Array.from(e.results)){
+     if(result.isFinal) transcript=result[0].transcript.trim()
+   }
+ }
+ r.onerror=e=>{
+   failed=true
+   statusLine.textContent='Voice unavailable ('+e.error+'). Check microphone access or type below.'
+   mic.disabled=false
+ }
+ r.onend=()=>{
+   if(ended)return
+   ended=true
+   mic.disabled=false
+   if(failed)return
+   if(transcript)ask(transcript,true)
+   else statusLine.textContent='No speech detected. Click Speak to retry.'
+ }
+ try{r.start()}catch{r.onerror({error:'could not start'})}
 }
 </script></html>
